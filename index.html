@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>血糖リスクチェック - 生活習慣からセルフチェック</title>
+<style>
+  :root {
+    --bg: #f4f7f6;
+    --card: #ffffff;
+    --text: #2d3a3a;
+    --sub: #6b7d7d;
+    --accent: #2e9e8f;
+    --accent-dark: #227d71;
+    --accent-light: #e3f4f1;
+    --border: #dde6e4;
+    --lv1: #3cb371;
+    --lv2: #9acd32;
+    --lv3: #f0ad2e;
+    --lv4: #ef7d3a;
+    --lv5: #e05252;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: linear-gradient(160deg, #eaf4f1 0%, #f4f7f6 60%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .app { width: 100%; max-width: 560px; }
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 { font-size: 1.5rem; color: var(--accent-dark); letter-spacing: 0.05em; }
+  header p { font-size: 0.82rem; color: var(--sub); margin-top: 6px; }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(45, 90, 80, 0.08);
+    padding: 28px 24px;
+  }
+
+  /* progress bar */
+  .progress-wrap { margin-bottom: 22px; display: none; }
+  .progress-label { font-size: 0.78rem; color: var(--sub); margin-bottom: 6px; }
+  .progress-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width 0.35s ease; }
+
+  /* start screen */
+  .start h2 { font-size: 1.15rem; margin-bottom: 14px; color: var(--accent-dark); }
+  .start p { font-size: 0.92rem; line-height: 1.8; margin-bottom: 12px; }
+  .notice {
+    background: var(--accent-light);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.8rem;
+    line-height: 1.7;
+    color: var(--accent-dark);
+    margin: 16px 0;
+  }
+
+  /* question */
+  .q-number { font-size: 0.8rem; color: var(--accent); font-weight: bold; margin-bottom: 8px; }
+  .q-text { font-size: 1.08rem; font-weight: bold; line-height: 1.6; margin-bottom: 6px; }
+  .q-hint { font-size: 0.8rem; color: var(--sub); line-height: 1.6; margin-bottom: 18px; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    display: block; width: 100%;
+    text-align: left;
+    background: #fafcfb;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  }
+  .opt:hover { border-color: var(--accent); background: var(--accent-light); }
+  .opt:active { transform: scale(0.98); }
+  .opt.selected { border-color: var(--accent); background: var(--accent-light); font-weight: bold; }
+
+  .num-inputs { display: flex; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  .num-field { flex: 1; min-width: 130px; }
+  .num-field label { display: block; font-size: 0.82rem; color: var(--sub); margin-bottom: 6px; }
+  .num-field input {
+    width: 100%;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 1.1rem;
+    font-family: inherit;
+    text-align: right;
+  }
+  .num-field input:focus { outline: none; border-color: var(--accent); }
+  .bmi-preview { font-size: 0.85rem; color: var(--sub); margin-bottom: 16px; min-height: 1.4em; }
+
+  .nav-row { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; }
+  .btn {
+    border: none; border-radius: 24px;
+    padding: 12px 28px;
+    font-size: 0.95rem; font-family: inherit; font-weight: bold;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-primary:disabled { background: var(--border); color: var(--sub); cursor: not-allowed; }
+  .btn-ghost { background: none; color: var(--sub); padding: 12px 16px; }
+  .btn-ghost:hover { color: var(--accent-dark); }
+  .btn-big { width: 100%; padding: 15px; font-size: 1.05rem; }
+
+  /* result */
+  .result h2 { font-size: 1.05rem; color: var(--sub); text-align: center; margin-bottom: 4px; font-weight: normal; }
+  .level-name { text-align: center; font-size: 1.7rem; font-weight: bold; margin-bottom: 4px; }
+  .score-line { text-align: center; font-size: 0.85rem; color: var(--sub); margin-bottom: 18px; }
+
+  .gauge { display: flex; gap: 4px; margin-bottom: 8px; }
+  .gauge-seg {
+    flex: 1; height: 16px; border-radius: 4px;
+    background: var(--border);
+    transition: background 0.4s ease;
+  }
+  .gauge-labels { display: flex; gap: 4px; margin-bottom: 22px; }
+  .gauge-labels span { flex: 1; text-align: center; font-size: 0.65rem; color: var(--sub); }
+
+  .result-desc {
+    font-size: 0.92rem; line-height: 1.9;
+    background: #fafcfb; border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 18px;
+  }
+  .result-desc strong { color: var(--accent-dark); }
+
+  .factors { margin-bottom: 18px; }
+  .factors h3, .advice h3 {
+    font-size: 0.9rem; color: var(--accent-dark);
+    border-left: 4px solid var(--accent); padding-left: 8px;
+    margin-bottom: 10px;
+  }
+  .factors ul, .advice ul { list-style: none; }
+  .factors li {
+    font-size: 0.85rem; line-height: 1.6;
+    padding: 7px 4px 7px 4px;
+    border-bottom: 1px dashed var(--border);
+    display: flex; justify-content: space-between; gap: 10px;
+  }
+  .factors li .pts { color: var(--lv4); font-weight: bold; white-space: nowrap; }
+  .factors li.ok .pts { color: var(--lv1); }
+  .advice li {
+    font-size: 0.88rem; line-height: 1.7;
+    padding: 6px 0 6px 24px;
+    position: relative;
+  }
+  .advice li::before { content: "✔"; position: absolute; left: 4px; color: var(--accent); }
+  .advice { margin-bottom: 18px; }
+
+  .disclaimer {
+    font-size: 0.75rem; color: var(--sub); line-height: 1.7;
+    background: #f6f3ea; border-radius: 10px; padding: 12px 14px;
+    margin-bottom: 20px;
+  }
+  footer { text-align: center; margin-top: 18px; font-size: 0.72rem; color: var(--sub); line-height: 1.6; }
+  .hidden { display: none !important; }
+  .fade-in { animation: fade 0.3s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>血糖リスクチェック</h1>
+    <p>生活習慣に関する質問から、血糖値やインスリン抵抗性が<br>気になりやすい状態かどうかをセルフチェックします</p>
+  </header>
+
+  <div class="card">
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label" id="progressLabel"></div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <!-- スタート画面 -->
+    <div id="startScreen" class="start fade-in">
+      <h2>約2分でできる かんたんチェック</h2>
+      <p>年齢・体格・運動・食事・睡眠などの14の質問に答えると、血糖値が高くなりやすい傾向を<strong>5段階</strong>で表示します。</p>
+      <p>質問内容は、世界的に広く使われている糖尿病リスク調査票「FINDRISC（フィンランド式糖尿病リスクスコア）」をベースに、睡眠・喫煙・飲酒・甘い飲み物・主食のとり方など、研究で関連が知られている生活習慣を加えたものです。</p>
+      <div class="notice">
+        ※ このチェックは医療的な診断を行うものではありません。あくまで生活習慣をふり返るきっかけとしてご利用ください。実際の血糖値は健康診断や医療機関の検査でご確認ください。
+      </div>
+      <button class="btn btn-primary btn-big" onclick="startQuiz()">チェックをはじめる</button>
+    </div>
+
+    <!-- 質問画面 -->
+    <div id="questionScreen" class="hidden">
+      <div class="q-number" id="qNumber"></div>
+      <div class="q-text" id="qText"></div>
+      <div class="q-hint" id="qHint"></div>
+      <div id="qBody"></div>
+      <div class="nav-row">
+        <button class="btn btn-ghost" id="backBtn" onclick="goBack()">← もどる</button>
+        <button class="btn btn-primary hidden" id="nextBtn" onclick="goNext()">次へ →</button>
+      </div>
+    </div>
+
+    <!-- 結果画面 -->
+    <div id="resultScreen" class="result hidden">
+      <h2>あなたの血糖リスク傾向</h2>
+      <div class="level-name" id="levelName"></div>
+      <div class="score-line" id="scoreLine"></div>
+      <div class="gauge" id="gauge">
+        <div class="gauge-seg"></div><div class="gauge-seg"></div><div class="gauge-seg"></div><div class="gauge-seg"></div><div class="gauge-seg"></div>
+      </div>
+      <div class="gauge-labels">
+        <span>低い</span><span>やや<br>高め</span><span>中程度</span><span>高い</span><span>かなり<br>高い</span>
+      </div>
+      <div class="result-desc" id="resultDesc"></div>
+      <div class="factors">
+        <h3>回答のふり返り</h3>
+        <ul id="factorList"></ul>
+      </div>
+      <div class="advice">
+        <h3>今日からできるヒント</h3>
+        <ul id="adviceList"></ul>
+      </div>
+      <div class="disclaimer">
+        ※ この結果は医療的な診断ではなく、統計的な質問票にもとづく「傾向の目安」です。結果にかかわらず、気になる症状がある場合や健康診断で指摘を受けた場合は、医療機関にご相談ください。
+      </div>
+      <button class="btn btn-primary btn-big" onclick="restart()">もう一度チェックする</button>
+    </div>
+  </div>
+
+  <footer>参考：FINDRISC（Finnish Diabetes Risk Score）をもとに、腹囲の目安を日本の基準にあわせて調整し、<br>研究でリスクとの関連が知られている生活習慣（睡眠・喫煙・飲酒・甘い飲料・主食）の質問を追加しています。</footer>
+</div>
+
+<script>
+"use strict";
+
+// ---- 質問定義 ----
+// type: "select"（選択して自動で次へ） / "number"（身長・体重の入力）
+const questions = [
+  {
+    id: "sex",
+    text: "性別を教えてください",
+    hint: "腹囲の目安が男女で異なるため、判定に使用します。",
+    type: "select",
+    options: [
+      { label: "男性", value: "M", score: 0 },
+      { label: "女性", value: "F", score: 0 },
+    ],
+  },
+  {
+    id: "age",
+    text: "年齢を教えてください",
+    hint: "",
+    type: "select",
+    options: [
+      { label: "45歳未満", score: 0 },
+      { label: "45〜54歳", score: 2 },
+      { label: "55〜64歳", score: 3 },
+      { label: "65歳以上", score: 4 },
+    ],
+  },
+  {
+    id: "bmi",
+    text: "身長と体重を教えてください",
+    hint: "BMI（体格指数）を自動計算します。だいたいの数値でかまいません。",
+    type: "number",
+  },
+  {
+    id: "waist",
+    text: "おへその高さのおなか周り（腹囲）はどれくらいですか？",
+    hint: "ベルトの位置ではなく、おへその高さの周囲です。",
+    type: "select",
+    optionsBySex: {
+      M: [
+        { label: "85cm 未満", score: 0 },
+        { label: "85〜94cm", score: 3 },
+        { label: "95cm 以上", score: 4 },
+        { label: "わからない（測ったことがない）", value: "unknown", score: 0 },
+      ],
+      F: [
+        { label: "90cm 未満", score: 0 },
+        { label: "90〜99cm", score: 3 },
+        { label: "100cm 以上", score: 4 },
+        { label: "わからない（測ったことがない）", value: "unknown", score: 0 },
+      ],
+    },
+  },
+  {
+    id: "exercise",
+    text: "ふだん、1日30分以上体を動かしていますか？",
+    hint: "仕事や家事、通勤の徒歩なども含みます。",
+    type: "select",
+    options: [
+      { label: "はい（ほぼ毎日動いている）", score: 0 },
+      { label: "いいえ（あまり動かない）", score: 2 },
+    ],
+  },
+  {
+    id: "veg",
+    text: "野菜や果物を毎日食べていますか？",
+    hint: "",
+    type: "select",
+    options: [
+      { label: "毎日食べている", score: 0 },
+      { label: "毎日ではない", score: 1 },
+    ],
+  },
+  {
+    id: "grain",
+    text: "主食（ごはん・パン・麺）のとり方で、いちばん近いのは？",
+    hint: "白いごはんや白いパンなどの「精製された主食」は、量が多いほど血糖値が上がりやすいことが知られています。",
+    type: "select",
+    options: [
+      { label: "玄米・雑穀・全粒粉などをよく取り入れている", score: 0 },
+      { label: "白い主食が中心だが、量はふつう", score: 1 },
+      { label: "白い主食が中心で、大盛り・おかわりが多い", score: 2 },
+    ],
+  },
+  {
+    id: "sweet",
+    text: "甘い飲み物を飲む頻度は？",
+    hint: "ジュース・加糖コーヒー・スポーツドリンク・エナジードリンクなど。無糖のお茶・水・ブラックコーヒーは含みません。",
+    type: "select",
+    options: [
+      { label: "ほとんど飲まない", score: 0 },
+      { label: "週に2〜3回くらい", score: 1 },
+      { label: "ほぼ毎日1本以上", score: 2 },
+    ],
+  },
+  {
+    id: "alcohol",
+    text: "お酒はどれくらい飲みますか？",
+    hint: "1杯の目安：ビール中瓶1本、日本酒1合、チューハイ350ml、ワイングラス2杯程度。",
+    type: "select",
+    options: [
+      { label: "ほとんど飲まない／ときどき", score: 0 },
+      { label: "ほぼ毎日、1〜2杯まで", score: 1 },
+      { label: "ほぼ毎日、3杯以上", score: 2 },
+    ],
+  },
+  {
+    id: "smoke",
+    text: "たばこを吸いますか？",
+    hint: "加熱式たばこ・電子たばこも含みます。",
+    type: "select",
+    options: [
+      { label: "吸わない", score: 0 },
+      { label: "以前吸っていたが、やめた", score: 1 },
+      { label: "現在吸っている", score: 2 },
+    ],
+  },
+  {
+    id: "sleep",
+    text: "ふだんの睡眠にいちばん近いのは？",
+    hint: "睡眠不足や眠りの質の低下は、血糖を処理する力（インスリンの効き）を下げることが知られています。",
+    type: "select",
+    options: [
+      { label: "だいたい6〜8時間眠れていて、朝すっきり起きられる", score: 0 },
+      { label: "時間は足りているが、眠りが浅い・すっきりしない", score: 1 },
+      { label: "9時間以上寝ることが多い", score: 1 },
+      { label: "6時間未満の日が多い", score: 2 },
+    ],
+  },
+  {
+    id: "bp",
+    text: "血圧を下げる薬を飲んでいます（飲んだことがあります）か？",
+    hint: "",
+    type: "select",
+    options: [
+      { label: "いいえ", score: 0 },
+      { label: "はい", score: 2 },
+    ],
+  },
+  {
+    id: "glucose",
+    text: "健康診断などで「血糖値が高め」と言われたことはありますか？",
+    hint: "健診・人間ドック・妊娠中の検査などを含みます。",
+    type: "select",
+    options: [
+      { label: "いいえ", score: 0 },
+      { label: "はい", score: 5 },
+    ],
+  },
+  {
+    id: "family",
+    text: "ご家族に糖尿病の方はいますか？",
+    hint: "",
+    type: "select",
+    options: [
+      { label: "いない／わからない", score: 0 },
+      { label: "祖父母・おじ・おば・いとこにいる", score: 3 },
+      { label: "親・きょうだい・子どもにいる", score: 5 },
+    ],
+  },
+];
+
+// ---- 5段階の判定 ----
+const levels = [
+  {
+    min: 0, max: 9, name: "低い", color: "var(--lv1)", segs: 1,
+    desc: "現在の生活習慣から見ると、血糖値が高くなりやすい傾向は<strong>低め</strong>です。今の良い習慣をぜひ続けてください。",
+  },
+  {
+    min: 10, max: 16, name: "やや高め", color: "var(--lv2)", segs: 2,
+    desc: "全体としては大きな心配はなさそうですが、<strong>少し気をつけたいポイント</strong>があります。下のふり返りで、点数がついた項目を確認してみましょう。",
+  },
+  {
+    min: 17, max: 20, name: "中程度", color: "var(--lv3)", segs: 3,
+    desc: "血糖値が高くなりやすい要素が<strong>いくつか重なっている</strong>状態です。特に体格・腹囲・運動習慣は、体が血糖を処理しにくくなる状態（インスリン抵抗性）と関わりが深い項目です。生活習慣を少しずつ整えていくのがおすすめです。",
+  },
+  {
+    min: 21, max: 28, name: "高い", color: "var(--lv4)", segs: 4,
+    desc: "血糖値が高くなりやすい傾向が<strong>しっかり出ている</strong>状態です。次回の健康診断では血糖値（空腹時血糖・HbA1c）の結果をよく確認し、機会があれば医療機関や保健指導で相談してみることをおすすめします。",
+  },
+  {
+    min: 29, max: 99, name: "かなり高い", color: "var(--lv5)", segs: 5,
+    desc: "血糖値が高くなりやすい要素が<strong>かなり多く重なっています</strong>。すでに血糖値が高めになっている可能性もあるため、健康診断の結果を確認のうえ、早めに医療機関へ相談してみることをおすすめします。",
+  },
+];
+
+// ---- 状態 ----
+let current = 0;
+const answers = {}; // id -> { label, score, value }
+
+const $ = (id) => document.getElementById(id);
+
+function startQuiz() {
+  current = 0;
+  showQuestion();
+  $("startScreen").classList.add("hidden");
+  $("resultScreen").classList.add("hidden");
+  $("questionScreen").classList.remove("hidden");
+  $("progressWrap").style.display = "block";
+}
+
+function showQuestion() {
+  const q = questions[current];
+  $("qNumber").textContent = `質問 ${current + 1} / ${questions.length}`;
+  $("qText").textContent = q.text;
+  $("qHint").textContent = q.hint || "";
+  $("progressLabel").textContent = `質問 ${current + 1} / ${questions.length}`;
+  $("progressFill").style.width = `${(current / questions.length) * 100}%`;
+  $("backBtn").style.visibility = current === 0 ? "hidden" : "visible";
+
+  const body = $("qBody");
+  body.innerHTML = "";
+  body.classList.remove("fade-in");
+  void body.offsetWidth; // アニメーション再発火
+  body.classList.add("fade-in");
+
+  if (q.type === "number") {
+    renderNumberInputs(body, q);
+  } else {
+    renderOptions(body, q);
+  }
+}
+
+function renderOptions(body, q) {
+  $("nextBtn").classList.add("hidden");
+  const opts = q.optionsBySex ? q.optionsBySex[answers.sex.value] : q.options;
+  const wrap = document.createElement("div");
+  wrap.className = "options";
+  opts.forEach((opt) => {
+    const btn = document.createElement("button");
+    btn.className = "opt";
+    btn.textContent = opt.label;
+    const prev = answers[q.id];
+    if (prev && prev.label === opt.label) btn.classList.add("selected");
+    btn.onclick = () => {
+      answers[q.id] = { label: opt.label, score: opt.score, value: opt.value };
+      wrap.querySelectorAll(".opt").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      setTimeout(goNext, 180);
+    };
+    wrap.appendChild(btn);
+  });
+  body.appendChild(wrap);
+}
+
+function renderNumberInputs(body, q) {
+  const prev = answers.bmi || {};
+  body.innerHTML = `
+    <div class="num-inputs">
+      <div class="num-field">
+        <label for="heightInput">身長（cm）</label>
+        <input id="heightInput" type="number" inputmode="decimal" min="100" max="230" placeholder="165" value="${prev.height ?? ""}">
+      </div>
+      <div class="num-field">
+        <label for="weightInput">体重（kg）</label>
+        <input id="weightInput" type="number" inputmode="decimal" min="25" max="250" placeholder="60" value="${prev.weight ?? ""}">
+      </div>
+    </div>
+    <div class="bmi-preview" id="bmiPreview"></div>`;
+  const nextBtn = $("nextBtn");
+  nextBtn.classList.remove("hidden");
+  nextBtn.disabled = true;
+
+  const update = () => {
+    const h = parseFloat($("heightInput").value);
+    const w = parseFloat($("weightInput").value);
+    if (h >= 100 && h <= 230 && w >= 25 && w <= 250) {
+      const bmi = w / ((h / 100) ** 2);
+      const score = bmi >= 30 ? 3 : bmi >= 25 ? 1 : 0;
+      const judge = bmi >= 30 ? "高め" : bmi >= 25 ? "やや高め" : "標準の範囲";
+      $("bmiPreview").textContent = `BMI：${bmi.toFixed(1)}（${judge}）`;
+      answers.bmi = { label: `BMI ${bmi.toFixed(1)}`, score, height: h, weight: w, bmi };
+      nextBtn.disabled = false;
+    } else {
+      $("bmiPreview").textContent = "";
+      nextBtn.disabled = true;
+    }
+  };
+  $("heightInput").addEventListener("input", update);
+  $("weightInput").addEventListener("input", update);
+  update();
+}
+
+function goNext() {
+  if (current < questions.length - 1) {
+    current++;
+    showQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function goBack() {
+  if (current > 0) {
+    current--;
+    showQuestion();
+  }
+}
+
+function restart() {
+  Object.keys(answers).forEach((k) => delete answers[k]);
+  $("resultScreen").classList.add("hidden");
+  $("questionScreen").classList.add("hidden");
+  $("progressWrap").style.display = "none";
+  $("startScreen").classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// ---- 結果表示 ----
+function showResult() {
+  $("progressFill").style.width = "100%";
+  $("progressLabel").textContent = "チェック完了！";
+
+  // 腹囲「わからない」はBMIから補完
+  let waistScore = answers.waist.score;
+  if (answers.waist.value === "unknown") {
+    const bmi = answers.bmi.bmi;
+    waistScore = bmi >= 30 ? 4 : bmi >= 25 ? 3 : 0;
+  }
+
+  const items = [
+    { name: "年齢", a: answers.age, score: answers.age.score },
+    { name: "体格（BMI）", a: answers.bmi, score: answers.bmi.score },
+    { name: "腹囲", a: answers.waist, score: waistScore },
+    { name: "運動習慣", a: answers.exercise, score: answers.exercise.score },
+    { name: "野菜・果物", a: answers.veg, score: answers.veg.score },
+    { name: "主食のとり方", a: answers.grain, score: answers.grain.score },
+    { name: "甘い飲み物", a: answers.sweet, score: answers.sweet.score },
+    { name: "飲酒", a: answers.alcohol, score: answers.alcohol.score },
+    { name: "喫煙", a: answers.smoke, score: answers.smoke.score },
+    { name: "睡眠", a: answers.sleep, score: answers.sleep.score },
+    { name: "血圧の薬", a: answers.bp, score: answers.bp.score },
+    { name: "血糖値の指摘", a: answers.glucose, score: answers.glucose.score },
+    { name: "家族歴", a: answers.family, score: answers.family.score },
+  ];
+  const total = items.reduce((s, it) => s + it.score, 0);
+  const level = levels.find((lv) => total >= lv.min && total <= lv.max);
+  const levelIndex = levels.indexOf(level);
+
+  $("levelName").textContent = level.name;
+  $("levelName").style.color = level.color;
+  $("scoreLine").textContent = `スコア：${total} 点（36点満点） ／ 5段階中 ${levelIndex + 1} 段階目`;
+  $("resultDesc").innerHTML = level.desc;
+
+  // ゲージ
+  const segs = $("gauge").children;
+  for (let i = 0; i < segs.length; i++) {
+    segs[i].style.background = i < level.segs ? level.color : "var(--border)";
+  }
+
+  // ふり返り
+  const list = $("factorList");
+  list.innerHTML = "";
+  items.forEach((it) => {
+    const li = document.createElement("li");
+    if (it.score === 0) li.classList.add("ok");
+    const pts = it.score === 0 ? "OK" : `+${it.score}点`;
+    let label = it.a.label;
+    if (it.name === "腹囲" && answers.waist.value === "unknown") {
+      label = "わからない（BMIから推定）";
+    }
+    li.innerHTML = `<span>${it.name}：${escapeHtml(label)}</span><span class="pts">${pts}</span>`;
+    list.appendChild(li);
+  });
+
+  // アドバイス（点数がついた項目に応じて）
+  const advice = [];
+  if (answers.exercise.score > 0) advice.push("エレベーターを階段にする、一駅歩くなど、まずは1日プラス10分の「動く時間」から始めてみましょう。");
+  if (answers.veg.score > 0) advice.push("食事の最初に野菜から食べる「ベジファースト」は、食後の血糖値の上がり方をゆるやかにするといわれています。");
+  if (answers.grain.score > 0) advice.push("白いごはんに玄米やもち麦を混ぜる、よく噛んでゆっくり食べる、といった工夫で食後の血糖値の上がり方をおさえやすくなります。");
+  if (answers.sweet.score > 0) advice.push("甘い飲み物（ジュース・加糖コーヒーなど）を無糖のお茶や水に置きかえるのは、手軽で効果の大きい一歩です。");
+  if (answers.alcohol.score > 0) advice.push("週に2日ほど「休肝日」をつくる、飲む量を1〜2杯までにする、といった工夫がおすすめです。お酒のあとの締めの一品も控えめに。");
+  if (answers.smoke.score >= 2) advice.push("喫煙はインスリンの効きを悪くすることが知られています。禁煙は血糖にも血管にも大きなメリットがあります（禁煙外来という選択肢もあります）。");
+  if (answers.sleep.score > 0) advice.push("睡眠は6〜8時間を目安に。寝る直前のスマホや遅い時間の食事を控えると、眠りの質が上がりやすくなります。");
+  if (answers.bmi.score > 0 || waistScore > 0) advice.push("体重を今より3〜5%減らすだけでも、体が血糖を処理しやすい状態（インスリンの効きやすさ）の改善が期待できるといわれています。");
+  if (answers.glucose.score > 0 || answers.bp.score > 0) advice.push("健康診断の結果（空腹時血糖・HbA1c・血圧）は毎年の変化を見比べてみましょう。気になる値があれば医療機関へ。");
+  if (answers.family.score > 0) advice.push("ご家族に糖尿病の方がいる場合は体質的になりやすい傾向があるため、定期的な健康診断を欠かさないことが大切です。");
+  if (advice.length === 0) advice.push("大きな改善ポイントは見あたりません。今の良い生活リズムをキープしていきましょう。");
+
+  const adv = $("adviceList");
+  adv.innerHTML = "";
+  advice.forEach((t) => {
+    const li = document.createElement("li");
+    li.textContent = t;
+    adv.appendChild(li);
+  });
+
+  $("questionScreen").classList.add("hidden");
+  $("resultScreen").classList.remove("hidden");
+  $("resultScreen").classList.add("fade-in");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+</script>
+</body>
+</html>
